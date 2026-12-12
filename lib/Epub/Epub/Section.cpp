@@ -1,6 +1,7 @@
 #include "Section.h"
 
 #include <BufferedFile.h>
+#include <ComplexShaper.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
@@ -83,8 +84,16 @@ namespace {
 // v73: TrueType vector fonts load and advance .notdef for missing glyphs.
 // v74: TrueType advances defer rounding until pixel placement.
 // v75: Headings are not hyphenated.
-// v76: Focus reading leaves Arabic-script words unsplit.
-constexpr uint8_t SECTION_FILE_VERSION = 76;
+// v76: Indic text is measured as shaped glyphs (OpenType conjuncts, reph, positioned
+//      marks, in the book's language; reordered vowel signs for fonts without shaping
+//      data), and TextBlocks store each complex-script word's drawn form so page turns
+//      never shape.
+// v77: Book-embedded @font-face fonts (publisherFonts joins the header).
+// v78: text-transform changes the stored text.
+// v79: Keep closing punctuation attached after explicit hyphens and em dashes.
+// v80: Small caps measure with a smaller font size when one exists.
+// Fork: Focus Reading also leaves Arabic-script words unsplit.
+constexpr uint8_t SECTION_FILE_VERSION = 80;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects
@@ -106,7 +115,7 @@ constexpr uint32_t HEADER_SIZE = sizeof(uint8_t) + sizeof(int) + sizeof(float) +
                                  sizeof(uint16_t) + sizeof(uint16_t) + sizeof(uint16_t) + sizeof(bool) + sizeof(bool) +
                                  sizeof(uint8_t) + sizeof(bool) + sizeof(uint32_t) + sizeof(uint32_t) +
                                  sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) + sizeof(int8_t) +
-                                 sizeof(uint8_t) + sizeof(uint8_t);
+                                 sizeof(uint8_t) + sizeof(uint8_t) + sizeof(uint8_t);
 
 // Reads the render settings that follow the version byte, compares them with `spec`, and
 // leaves `f` at the page count.
@@ -125,6 +134,7 @@ bool headerMatchesSpec(HalFile& f, const ReaderRenderSpec& spec) {
   serialization::readPod(f, stored.focusReadingEnabled);
   serialization::readPod(f, stored.characterSpacing);
   serialization::readPod(f, stored.wordSpacingPercent);
+  serialization::readPod(f, stored.publisherFonts);
   return stored == spec;
 }
 
@@ -177,8 +187,8 @@ void Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
                                    sizeof(spec.viewportHeight) + sizeof(pageCount) + sizeof(spec.hyphenationEnabled) +
                                    sizeof(spec.embeddedStyle) + sizeof(spec.imageRendering) +
                                    sizeof(spec.focusReadingEnabled) + sizeof(spec.characterSpacing) +
-                                   sizeof(spec.wordSpacingPercent) + sizeof(uint32_t) + sizeof(uint32_t) +
-                                   sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t),
+                                   sizeof(spec.wordSpacingPercent) + sizeof(spec.publisherFonts) + sizeof(uint32_t) +
+                                   sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t),
                 "Header size mismatch");
   // Written as the incomplete sentinel; finalizeBuild() patches it to
   // SECTION_FILE_VERSION as the last step, committing the file.
@@ -196,6 +206,7 @@ void Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
   serialization::writePod(file, spec.focusReadingEnabled);
   serialization::writePod(file, spec.characterSpacing);
   serialization::writePod(file, spec.wordSpacingPercent);
+  serialization::writePod(file, spec.publisherFonts);
   serialization::writePod(file, pageCount);  // Placeholder for page count (will be initially 0, patched later)
   serialization::writePod(file, static_cast<uint32_t>(0));  // Placeholder for LUT offset (patched later)
   serialization::writePod(file, static_cast<uint32_t>(0));  // Placeholder for anchor map offset (patched later)
@@ -475,7 +486,9 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const std::function<void(
 
   ctx->parser->setTextSpacing(spec.characterSpacing, spec.wordSpacingPercent);
   ctx->parser->setParagraphIndentSpaces(spec.paragraphIndentSpaces);
+  ctx->parser->setPublisherFonts(spec.publisherFonts);
   Hyphenator::setPreferredLanguage(epub->getLanguage());
+  ComplexShaper::setDocumentLanguage(epub->getLanguage().c_str());
   build_ = std::move(ctx);
 
   if (!build_->parser->beginParse()) {

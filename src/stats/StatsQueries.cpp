@@ -518,7 +518,7 @@ bool loadBookHooks(const uint16_t index, BookHooks& out) {
   const unsigned long tocStartMs = millis();
   std::unique_ptr<BookMetadataCache> meta;
   if (Storage.exists(book.path)) {
-    meta = makeUniqueNoThrow<BookMetadataCache>(Epub::cachePathFor(book.path, "/.crosspoint"));
+    meta = makeUniqueNoThrow<BookMetadataCache>(Epub::resolveCachePath(book.path, "/.crosspoint"));
     if (meta && !meta->load()) meta.reset();
   }
   const size_t spineItems = meta ? std::min<size_t>(spines, static_cast<size_t>(meta->getSpineCount())) : 0;

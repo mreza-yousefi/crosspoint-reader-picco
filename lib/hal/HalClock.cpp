@@ -34,7 +34,7 @@ void HalClock::setTimezone(const char* posixTz) {
   _lastPollMs = 0;  // re-derive local time under the new rule immediately
 }
 
-bool HalClock::localTime(struct tm& out) const {
+bool HalClock::cachedUtc(time_t& out) const {
   if (!_available) return false;
 
   const unsigned long now = millis();
@@ -42,27 +42,34 @@ bool HalClock::localTime(struct tm& out) const {
     Rtc::DateTime dt;
     if (_sdkRtc.now(dt)) {
       _cachedUtc = epochFromUtc(dt);
-      _cachedAtMs = now;
       _hasCachedTime = true;
+      _lastReadMs = now;
     } else if (!_hasCachedTime) {
       return false;
     }
     _lastPollMs = now != 0 ? now : 1;  // 0 doubles as the invalidation sentinel
   }
-  // Advance the cached read by the time since it, so a new minute shows on time.
-  // Whole seconds: never ahead of the next RTC read, so the time never steps back.
-  // A cache written after `now` was taken (setUtc) counts as zero elapsed.
-  const long elapsedMs = static_cast<long>(now - _cachedAtMs);
-  const time_t utc = _cachedUtc + static_cast<time_t>(elapsedMs > 0 ? elapsedMs / 1000 : 0);
-  localtime_r(&utc, &out);
+  out = _cachedUtc;
   return true;
 }
 
-bool HalClock::getTime(uint8_t& hour, uint8_t& minute) const {
-  struct tm local;
-  if (!localTime(local)) return false;
-  hour = static_cast<uint8_t>(local.tm_hour);
-  minute = static_cast<uint8_t>(local.tm_min);
+bool HalClock::utcNow(time_t& out) const {
+  time_t cached;
+  if (!cachedUtc(cached)) return false;
+  const unsigned long age = millis() - _lastReadMs;
+  if (age >= 3 * CLOCK_POLL_MS) return false;
+  out = cached + static_cast<time_t>(age / 1000);
+  return true;
+}
+
+bool HalClock::localTime(struct tm& out) const {
+  time_t utc;
+  if (!cachedUtc(utc)) return false;
+  // Advance the cached read by the time since it, so a new minute shows on time.
+  // Whole seconds: never ahead of the next RTC read, so the time never steps back.
+  const long elapsedMs = static_cast<long>(millis() - _lastReadMs);
+  utc += static_cast<time_t>(elapsedMs > 0 ? elapsedMs / 1000 : 0);
+  localtime_r(&utc, &out);
   return true;
 }
 
@@ -102,7 +109,7 @@ bool HalClock::setUtc(const time_t utc) {
     return false;
   }
   _cachedUtc = utc;
-  _cachedAtMs = millis();
+  _lastReadMs = millis();  // the chip now holds this reading
   _hasCachedTime = true;
   _lastPollMs = 0;
   LOG_INF("CLK", "RTC set to %04u-%02u-%02u %02u:%02u:%02u UTC", dt.year, dt.month, dt.day, dt.hour, dt.minute,

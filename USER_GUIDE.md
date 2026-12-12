@@ -79,7 +79,7 @@ Alternatively, while reading a book, press the **Confirm** button to open the re
 The Control Center is available on all touch devices. Devices with a frontlight also show light controls. The X4 Pro and the BOOX Picco have adjustable brightness and warmth; the Paper Mono has adjustable brightness only. This fork's docs call this panel the light panel.
 
 * **Open the panel:** Swipe down from the top edge of the screen, from almost any screen (Home, Browse Files, Reading Mode, etc.). You can also tap (or hold) the status bar on Home, Browse Files, or Settings. On devices with a frontlight, drag the brightness slider (and the warmth slider, where available) to adjust the light live, or tap the sun icon to turn it on or off.
-* **Quick controls:** The panel has one row of icons: moon for night mode, circular arrows to refresh the screen, an underlined **T** to cycle reading direction, and the Settings Controls pointer to toggle reader touch controls. **This fork:** a fifth button, a house, opens Home. It replaces the Bluetooth button; the Bluetooth page turner is in **Settings → Connectivity**. With the touch lock on, press Up + Down to open the panel, then tap the house to change books. On Home, choose a book with the buttons, or hold Up to unlock touch. The **T** rotates with the selected direction. A filled toggle means enabled; an outlined toggle means disabled. Refresh, direction and Home always have outlines. Turning reader touch controls off leaves the panel usable, unless the slide switch is set to Touch controls while reading: then the tile is the touch lock, and locking closes the panel.
+* **Quick controls:** The panel has one row of icons: moon for night mode, circular arrows to refresh the screen, an underlined **T** to cycle reading direction, and the Settings Controls pointer to toggle reader touch controls. **This fork:** a fifth button, a house, opens Home. It replaces the Bluetooth button; the Bluetooth page turner is in **Settings → Connectivity**. With the touch lock on, press Up + Down to open the panel, then tap the house to change books. On Home, choose a book with the buttons, or hold Up to unlock touch. The **T** rotates with the selected direction. A filled toggle means enabled; an outlined toggle means disabled. Refresh, direction and Home always have outlines. Turning reader touch controls off leaves the panel usable, unless the slide switch is set to Touch controls while reading: then the tile is the touch lock, and locking closes the panel. Turning reader touch controls off also stops a center tap from opening the reader menu; swipe down from the top edge to turn them back on.
 * **Warmth readout (this fork):** on devices with warmth the readout goes **Off**, 1–99%, **Full**. Off is cool light only and Full is warm light only, the warmest the light can go. On the BOOX Picco both LEDs stay on between 1 and 99%, so the colour changes smoothly at every brightness; the only visible step is into Off or Full.
 * **Wake with the light on (BOOX Picco, this fork):** hold the **Down** side button, press **Power** to wake, and keep holding Down until the light comes on. It comes on at your saved brightness and warmth, even with Restore Light on Wake off, and the press takes no screenshot and turns no page. The screen starts while you still hold the buttons; they do nothing until you let go. The light panel then opens with the note "Light on (Down + Power wake)", so you can adjust or switch off the light; tap below it to continue. The reader then saves the light as on, so with Restore Light on Wake on, the next wake also has the light on. It does not apply when the slide switch is set to Frontlight; then the switch decides.
 * **Quick toggle:** On devices with a frontlight, set **Settings → Controls → Power button → Double click** to **Frontlight** (the default on X4 Pro and EEGO A4), then double-click the **Power** button to turn the frontlight on or off instantly, without opening the panel. Not when the slide switch is set to Frontlight; then the switch decides.
@@ -117,7 +117,9 @@ The Home screen is the main entry point to the firmware. From here you can navig
 
 **Remove a book from Recents (this fork):** long-press a book's cover (or its Continue Reading row), or select it and hold **Confirm** for one second (devices with a Confirm button). A menu with the book's title offers **Open** and **Remove from Recents**, and **Hide from Stats** or **Show in Stats** and **Reading Stats** (the book's own statistics) once the book has [reading statistics](#39-reading-stats-fork). Remove asks you to confirm; Home then shows the list without the book. Only the Recents entry is removed: the book file, reading progress, bookmarks and per-book settings stay. Home shows only books from your Recents, newest first, as many as fit: the same books that come first in the Library's **Recent** tab. In the Cover Grid, empty places stay empty. A removed book stays off Home until you open it again. With touch locked (BOOX Picco), hold Up on Home to unlock touch first.
 
-**Placeholder cover (this fork):** if an EPUB's cover cannot be made into a thumbnail, Home shows a placeholder and stops trying. To try again, open the book and use **Delete Book Cache** in the reader menu.
+**Placeholder cover (this fork):** if an EPUB's cover cannot be made into a thumbnail, Home shows a placeholder and stops trying. To try again, open the book and use **Delete Book Cache** in the reader menu (in the Cover Grid, Home tries again after a restart).
+
+When saved reading progress is available, Lyra shows the percentage and a progress bar below the book title and author.
 
 ### 3.2 Reading Mode
 
@@ -282,6 +284,8 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
   - "Lyra Extended" - Lyra, but displays 3 books instead of 1 on the **[Home Screen](#31-home-screen)**
   - "RoundedRaff" - A rounded theme with additional visual styling
 
+- **UI Font**: Choose the font used for menus, library titles, and other interface text. See [Menu Fonts](docs/sd-card-fonts.md#menu-fonts) for supported files and sizes.
+
 - **Sunlight Fading Fix**: Configure whether to enable a software-fix for the issue where white X4 models may fade when used in direct sunlight:
   
   - "OFF" (default) - Disable the fix
@@ -325,6 +329,11 @@ The Reader settings are:
 - **Reader Paragraph Alignment**: Set the alignment of paragraphs; options are "Justified" (default), "Left", "Center", or "Right".
 
 - **Embedded Style**: Whether to use the EPUB file's embedded HTML and CSS stylisation and formatting; options are "ON" or "OFF".
+
+- **Publisher Fonts**: On devices with external RAM, open **Text Settings → Style** to choose how fonts embedded in an EPUB are used. **Embedded Style** must be on, and the book must contain supported font files.
+  - **Off**: Use your selected reading font instead of the book's embedded fonts.
+  - **Ignore Body Font** (default): Use your selected reading font instead of the publisher's main body font. Allow other embedded fonts from the book. Text using the same font family as the book's body also uses your selected reading font.
+  - **All Text**: Use the book's embedded fonts wherever they are specified and supported, with your reading font as the fallback.
 
 - **Hyphenation**: Whether to hyphenate text in Reading Mode; options are "ON" or "OFF". Korean text wraps only at spaces when "OFF"; when "ON", a Korean word may also wrap at the end of a line between syllables or where it meets digits, Latin letters, or brackets (no hyphen is drawn).
 
@@ -391,7 +400,6 @@ Side buttons, and Taps and gestures where supported by the device. See the
   - "Page Turn" - A short press in reading mode turns to the next page; a long press turns the device off
   - "Links and Footnotes" - A short press in reading mode opens link selection. If the page has only one link, it opens directly. After following a link, a short press returns to the previous location if no other jump came after it (this fork); otherwise use **Back** in the Reader Menu.
   - "Refresh" - A short press triggers a manual full-screen refresh, useful for clearing ghosting
-- **Quick return from links**: Controls whether a short press of the power button acts as Back after following a link or footnote.
 
 - **Slide Switch (BOOX Picco)**: Chooses what the side slide switch controls: **Frontlight**, **Night Mode**, or **Touch controls while reading**. For Frontlight and Night Mode, the switch position always wins over the matching on-screen toggle.
   - With **Touch controls while reading** (this fork), the switch is a **touch lock toggle**: each move of the switch, in either direction, turns the lock on or off, so the position (red or white) does not matter; the padlock shows the state. While locked, the whole touchscreen is ignored, including taps, swipes, edge gestures, long-press, and the header Back button. The side Up/Down buttons still turn pages. Touches while locked do not keep the reader awake.
@@ -418,6 +426,8 @@ Side buttons, and Taps and gestures where supported by the device. See the
 - **Refresh shortcut under the touch lock (BOOX Picco, this fork)**: while the touch lock is on (also with the light panel open), press **Power and Up together** for a full screen refresh (clears ghosting), like **Power and Down** takes a screenshot. Without the lock, use the refresh button in the light panel. As with Up+Down, the presses never turn a page, a page turn from a not-quite-simultaneous press is undone, and holding the pair does not put the reader to sleep.
 
 #### 3.6.4 System
+
+**About** shows hardware and firmware information. On EEGO Reader A4, it also shows the factory UID, matching the stock firmware. If the UID cannot be read, its value shows **Error.**
 
 - **Time to Sleep** (**Settings → Display**): Set the duration of inactivity before the device automatically goes to sleep; options are 1, 3, 5, 10 (default), 15 or 30 minutes.
 
@@ -637,6 +647,10 @@ If you use the HTTPS listener, use `https://<server-ip>:7200` (`curl -k` only fo
 Once any of the options above is set up, press **Confirm** while reading to open the reader menu, then select **Sync Progress**. Alternatively, set **Settings -> Controls -> Front buttons -> Menu long press** to **CrossPoint Sync** and hold Confirm to launch sync directly.
 
 - **Sync Clippings** is off by default. Enable it only for a compatible CrossPoint Sync server; manual **Sync Progress** then uploads and downloads this book’s clippings too. Leave it off for ordinary KOSync servers.
+- With the server type set to **CrossPoint** or **Other**, manual **Sync Progress** also syncs this book's bookmarks and uploads your reading sessions, if the server offers these features. If it does not, or this step fails, progress sync still continues.
+  - **Bookmarks:** each bookmark's position, text excerpt, and name are uploaded. Bookmarks added, renamed, or deleted on one device appear on your other devices after they sync.
+  - **Reading sessions:** CrossPoint records each reading session in `/.crosspoint/reading_sessions.jsonl` on the SD card, even before sync is set up, and never trims that file. Each line also stores the book's path and title, which are not uploaded. A sync uploads sessions the server does not have yet, up to 200 per sync, so a long history is uploaded over several syncs. Each session carries the book id, start time, active reading time, time zone offset, and an id that includes this device's hardware address. On readers with a clock chip, start times come from the same clock as the status bar. When the reader's clock is set, each upload also sends its current time, so a compatible server can adjust sessions recorded while that clock was running fast.
+- **Sync On Sleep** is off by default. When it is on and you put the device to sleep from an EPUB, CrossPoint joins a saved Wi-Fi network that is in range, preferring the last one you used (if the battery is at least 20%), and syncs that book after the sleep screen appears: bookmarks, reading sessions, clippings if enabled, and your position. Your position is uploaded only when the server is not further ahead; a further position on the server waits for a manual **Sync Progress**. Going to sleep takes a few seconds longer and uses more battery. If the network is not reachable, the device just sleeps.
 - With **Sync Behavior** set to **Ask every time**, choose **Apply Remote** to jump to remote progress or **Upload Local** to push current progress.
 - With **Sync Behavior** set to **Smart sync**, CrossPoint auto-resolves simple cases: upload when no remote progress exists, confirm and leave both unchanged when local and remote progress are already synchronized, upload when local progress is further ahead, or apply remote when remote progress is further ahead.
 
@@ -834,7 +848,7 @@ CrossPoint renders text using the following Unicode character blocks, enabling s
 * **Cyrillic Script (Standard and Extended):** Covers Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian, Kazakh, Kyrgyz, Mongolian, and others.
 * **Vietnamese:** Supported via extended Latin glyph coverage in the built-in reader fonts.
 
-The UI includes Arabic and Hebrew (menus use built-in fonts with presentation-form coverage). Built-in **reader** fonts do not cover Chinese, Japanese, Korean, Arabic, Greek, Hebrew, or Farsi for book text. **CJK, Hebrew, Arabic, Greek, and other extended scripts can be enabled for reading by installing custom SD card fonts** — see [Custom Fonts (SD Card)](#38-custom-fonts-sd-card).
+The UI includes Arabic and Hebrew (menus use built-in fonts with presentation-form coverage). Built-in **reader** fonts do not cover Chinese, Japanese, Korean, Arabic, Indic scripts (Hindi, Bengali, Tamil, ...), Greek, Hebrew, or Farsi for book text. **CJK, Hebrew, Arabic, Indic, Greek, and other extended scripts can be enabled for reading by installing custom SD card fonts** — see [Custom Fonts (SD Card)](#38-custom-fonts-sd-card). Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam and Sinhala text is fully shaped (conjuncts, reph and vowel-sign placement) with the matching `NotoSans…` or `NotoSerif…` download fonts; see [docs/sd-card-fonts.md](docs/sd-card-fonts.md#indic-scripts).
 
 ---
 
@@ -957,4 +971,10 @@ Press **Ctrl-C** or close the graph window to exit.
 
 If the device is stuck in a bootloop, press and release the Reset button. Then, press and hold on to the configured Back button and the Power Button to boot to the Home Screen.
 
-There can be issues with broken cache or config. In this case, delete the `.crosspoint` directory on your SD card (or consider deleting only `settings.json`, `state.json`, or `epub_*` cache directories in the `.crosspoint/` folder).
+If the affected book opens, select Delete Book Cache in the Reader Menu. This clears the cache for that book only and saves your current reading position again. Reopen the book from Home.
+
+If the book does not open or the problem continues, use Settings → Reader → Clear Reading Cache. This clears all saved reading positions, but keeps bookmarks and clippings. It does not reset device configuration or startup state.
+
+If `settings.json` causes the problem, move only `/.crosspoint/settings.json` from the SD card to your computer. This resets device configuration to the defaults. If `state.json` causes the problem, move only `/.crosspoint/state.json` to your computer. This resets startup state, including which book CrossPoint opens on startup. Restart the device after you move the affected file.
+
+Do not delete the `.crosspoint` directory. That folder also holds your bookmarks, clippings, and device settings.

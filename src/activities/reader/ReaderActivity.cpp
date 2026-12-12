@@ -3,9 +3,9 @@
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
 #include <HalStorage.h>
+#include <KOReaderCredentialStore.h>
 #include <KOReaderDocumentId.h>
 #include <Memory.h>
-#include <TrustedTime.h>
 
 #include <algorithm>
 #include <cctype>
@@ -19,7 +19,9 @@
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
 #include "XtcReaderActivity.h"
+#include "activities/RenderLock.h"
 #include "stats/ReadingStats.h"
+#include "sync/ReadingSessionLog.h"
 #include "util/BookSettings.h"
 #include "util/PluginEvents.h"
 
@@ -96,7 +98,10 @@ void ReaderActivity::onEnter() {
   const uint8_t pointSizeBefore = SETTINGS.fontPointSize;
   char familyBefore[sizeof(SETTINGS.sdFontFamilyName)];
   memcpy(familyBefore, SETTINGS.sdFontFamilyName, sizeof(familyBefore));
-  sdFontSystem.ensureLoaded(renderer);
+  {
+    RenderLock lock;
+    sdFontSystem.ensureLoaded(renderer);
+  }
   if (SETTINGS.fontPointSize != pointSizeBefore || strcmp(familyBefore, SETTINGS.sdFontFamilyName) != 0) {
     booksettings::save(bookSettingsPath);
   }
@@ -122,6 +127,9 @@ void ReaderActivity::rememberBookOnceRendered() {
 
 void ReaderActivity::onExit() {
   Activity::onExit();
+
+  // The first page can finish rendering after the last reader loop.
+  rememberBookOnceRendered();
 
   // Keep rebuildable font buffers from pinning the heap between reading sessions.
   if (auto* fontCache = renderer.getFontCacheManager()) {
@@ -159,12 +167,21 @@ void ReaderActivity::onExit() {
 void ReaderActivity::prepareForSleep() { flushReaderSession(); }
 
 void ReaderActivity::flushReaderSession() {
-  if (!readerSession.isEmitWorthy() || !pluginevents::anySubscriber(pluginevents::Event::ReaderSession)) {
+  if (!readerSession.isEmitWorthy()) {
     readerSession.reset();
     return;
   }
 
-  if (!documentId.empty()) {
+  // The history uses the id progress sync uses, so the server files a session under the same book.
+  // Fork: the binary id (documentId) was computed when the book opened.
+  const bool subscribed = pluginevents::anySubscriber(pluginevents::Event::ReaderSession);
+  const bool binaryMatch = KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::BINARY;
+  readingSessionLog::append(binaryMatch ? documentId : KOReaderDocumentId::calculateFromFilename(bookPath), bookPath,
+                            getBookTitle(), readerSession.startTime(), readerSession.startFromChip(),
+                            readerSession.durationSeconds(), readerSession.startProgressBp(),
+                            readerSession.endProgressBp());
+
+  if (subscribed && !documentId.empty()) {
     char startTime[24];
     char endTime[24];
     char duration[16];
@@ -285,12 +302,16 @@ void ReaderActivity::render(RenderLock&&) {
     renderer.displayBuffer();
     onEndOfBookRendered();
     markPageRendered();
-    readerSession.onRenderComplete(millis(), trustedtime::trustedNow(), getProgressBasisPoints());
+    bool fromChip = false;
+    const int64_t epoch = readingSessionLog::clockNow(&fromChip);
+    readerSession.onRenderComplete(millis(), epoch, fromChip, getProgressBasisPoints());
     return;
   }
 
   renderBook();
-  readerSession.onRenderComplete(millis(), trustedtime::trustedNow(), getProgressBasisPoints());
+  bool fromChip = false;
+  const int64_t epoch = readingSessionLog::clockNow(&fromChip);
+  readerSession.onRenderComplete(millis(), epoch, fromChip, getProgressBasisPoints());
 }
 
 bool ReaderActivity::handleForcedRefresh() {

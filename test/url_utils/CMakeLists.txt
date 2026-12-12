@@ -5,6 +5,7 @@ add_executable(UrlUtilsTest
 
 target_include_directories(UrlUtilsTest PRIVATE
   ${REPO_ROOT}/src/util
+  ${REPO_ROOT}/freeink-sdk/libs/network/SecureNet/include
 )
 
 target_link_libraries(UrlUtilsTest PRIVATE

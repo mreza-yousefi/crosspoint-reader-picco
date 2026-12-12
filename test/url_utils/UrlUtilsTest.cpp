@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "FetchOrigin.h"
 #include "UrlUtils.h"
 
 namespace {
@@ -31,6 +32,16 @@ TEST(ResolveServerPath, OtherValuesAreLeftAlone) {
   EXPECT_EQ(resolved("files/12", "https://h.example/a/"), "files/12");
   EXPECT_EQ(resolved("", "https://h.example/a"), "");
   EXPECT_EQ(resolved("/f", "h.example/a"), "/f");
+}
+
+// The OPDS client scopes the login to the server's origin: a saved URL without a
+// scheme must match the requests built from it once ensureProtocol() adds one.
+TEST(EnsureProtocol, SchemelessServerKeepsTheRequestOrigin) {
+  const std::string saved = "books.example.com:8080/opds";
+  EXPECT_EQ(freeink::fetchOrigin(saved), "");
+  EXPECT_EQ(freeink::fetchOrigin(UrlUtils::ensureProtocol(saved)),
+            freeink::fetchOrigin(UrlUtils::buildUrl(saved, "/opds/new")));
+  EXPECT_EQ(freeink::fetchOrigin(UrlUtils::ensureProtocol(saved)), "http://books.example.com:8080");
 }
 
 TEST(IsForeignHost, CaptivePortalChecksAreForeign) {

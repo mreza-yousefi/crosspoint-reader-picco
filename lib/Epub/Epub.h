@@ -62,8 +62,8 @@ class Epub {
  public:
   static std::string makeCachePath(const std::string& filepath, const std::string& cacheDir,
                                    const std::string& identitySourcePath);
-  // makeCachePath for the book itself; first moves a legacy path-only cache folder there
-  // when only that one exists (fork). Does not open the archive.
+  // makeCachePath for the book itself; first adopts the reading state of a legacy
+  // path-only cache folder (fork, see epub_cache::adoptLegacy). Does not open the archive.
   static std::string resolveCachePath(const std::string& filepath, const std::string& cacheDir);
   explicit Epub(std::string filepath, const std::string& cacheDir);
   ~Epub() = default;

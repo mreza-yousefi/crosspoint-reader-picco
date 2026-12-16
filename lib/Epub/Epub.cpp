@@ -48,8 +48,15 @@ std::string Epub::resolveCachePath(const std::string& filepath, const std::strin
   if (!source) return makeCachePath(filepath, cacheDir, filepath);
   const std::string path = epub_cache::path(filepath, cacheDir, source.fileSize64(), source.modificationTime());
   source.close();
-  if (epub_cache::adoptLegacy(Storage, epub_cache::legacyPath(filepath, cacheDir), path)) {
-    LOG_INF("EBP", "Moved legacy cache to %s", path.c_str());
+  switch (epub_cache::adoptLegacy(Storage, epub_cache::legacyPath(filepath, cacheDir), path)) {
+    case epub_cache::Adopt::Moved:
+      LOG_INF("EBP", "Reading state moved from legacy cache to %s", path.c_str());
+      break;
+    case epub_cache::Adopt::Failed:
+      LOG_ERR("EBP", "Could not move legacy reading state to %s; retrying on next open", path.c_str());
+      break;
+    default:
+      break;
   }
   return path;
 }

@@ -7,8 +7,8 @@ class GfxRenderer;
 namespace RoundedRaffMetrics {
 constexpr ThemeMetrics values = {.batteryWidth = 15,
                                  .batteryHeight = 12,
-                                 // Keep RoundedRaff's own title/content sizing while the firmware
-                                 // places the battery and clock in Lyra's status slot.
+                                 // Fit the 23px SMALL_FONT_ID line box and lift it one pixel while
+                                 // keeping the 12px battery glyph at y=19, aligned with Lyra.
                                  .topPadding = 13,
                                  .batteryBarHeight = 24,
                                  .headerHeight = 84,
@@ -30,8 +30,8 @@ constexpr ThemeMetrics values = {.batteryWidth = 15,
                                  .headerUnderlineSize = 0,
                                  .headerTitleAlign = 0,  // left
                                  .headerBatterySide = 0,
-                                 // The header clock always stays in Lyra's top-left slot; RoundedRaff
-                                 // keeps its own title styling below that slot.
+                                 // A centered clock needs no left title reserve, so RoundedRaff
+                                 // can show one after all.
                                  .headerShowsClock = true,
                                  .menuRowHeight = 42,  // not authoritative: getMenuRowHeight() derives the drawn height
                                  .menuSpacing = 6,
@@ -42,12 +42,12 @@ constexpr ThemeMetrics values = {.batteryWidth = 15,
                                  .scrollBarRightOffset = 5,
                                  // Tall enough that the home band's centered book title clears the
                                  // battery strip above and keeps padding below.
-                                 .homeTopPadding = 80,
+                                 .homeTopPadding = 64,
                                  // Smaller cover tile so the home menu sits higher (fits 5 items
                                  // without overlap); shrunk by the homeTopPadding growth above so
                                  // the menu keeps its position.
                                  .homeCoverHeight = 300,
-                                 .homeCoverTileHeight = 325,
+                                 .homeCoverTileHeight = 341,
                                  .homeRecentBooksCount = 1,
                                  .homeContinueReadingInMenu = true,
                                  .homeMenuTopOffset = 20,

@@ -45,6 +45,16 @@ Deleting `manifest.tsv` makes the next run upload everything again.
 
 Wi-Fi, sync and OPDS logins and tokens, `backup.json` and `backup-ca.pem` stay on the reader.
 
+## Restoring reading progress
+
+Progress is backed up as `/.crosspoint/epub_<hash>_<size>_<mtime>/progress.bin`: the folder name holds the book
+file's size and modification date. Copied back with the book files keeping their dates, it is found as is. If the
+book files get new dates (for example a copy that does not keep them), rename each restored folder to
+`epub_<hash>` (drop `_<size>_<mtime>`) before opening the book; the next time it opens, the reader moves its
+progress into the current folder (the legacy-cache adoption, kept until about 2.2). If the book was already opened
+after the copy, delete the current folder's `progress.bin` first: a current folder with progress wins, and the
+renamed folder is then deleted.
+
 ## Change detection
 
 - Files of 64 KB or less are compared by CRC32 (progress files keep their size; FAT dates are unreliable without a

@@ -33,9 +33,7 @@ constexpr size_t NAME_BUFFER_SIZE = 500;
 std::string getBookCachePath(const std::string& path, const std::string& identitySourcePath) {
   const char* prefix = nullptr;
   if (FsHelpers::hasReflowableBookExtension(path)) {
-    // Fork: the source path adopts a legacy cache first, so a rename carries it along.
-    return path == identitySourcePath ? Epub::resolveCachePath(path, "/.crosspoint")
-                                      : Epub::makeCachePath(path, "/.crosspoint", identitySourcePath);
+    return Epub::makeCachePath(path, "/.crosspoint", identitySourcePath);
   } else if (FsHelpers::hasXtcExtension(path)) {
     prefix = "xtc_";
   } else {
@@ -495,6 +493,8 @@ void FileBrowserActivity::renameSelectedFile(const std::string& oldPath, const s
     return;
   }
 
+  // Fork: adopt a legacy cache's reading state first, so the rename carries it along.
+  if (FsHelpers::hasReflowableBookExtension(oldPath)) Epub::resolveCachePath(oldPath, "/.crosspoint");
   const std::string oldCachePath = getBookCachePath(oldPath, oldPath);
   const std::string newCachePath = getBookCachePath(newPath, oldPath);
   const bool hasBookmarks = FsHelpers::hasReflowableBookExtension(oldPath);

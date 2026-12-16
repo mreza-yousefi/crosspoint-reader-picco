@@ -28,7 +28,6 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "stats/ReadingStats.h"
-#include "util/BookProgress.h"
 
 int HomeActivity::getMenuItemCount() const {
   int count = 5;  // File Browser, Library, File transfer, Reading Stats, Settings
@@ -118,6 +117,11 @@ void HomeActivity::loadGridCover(RecentBook& book, int height, bool& showingLoad
       LOG_ERR("HOME", "OOM: cover EPUB");
       return;
     }
+    // Fork: an entry from before the cache key change names the old folder; keep the current one.
+    // An empty stored path is the list view's "stop trying" and stays empty in the store.
+    if (!book.coverBmpPath.empty() && epub->getThumbBmpPath() != book.coverBmpPath) {
+      RECENT_BOOKS.updateBook(book.path, book.title, book.author, epub->getThumbBmpPath());
+    }
     book.coverBmpPath = epub->getThumbBmpPath();
     const auto thumbPath = epub->getThumbBmpPath(height);
     if (Storage.exists(thumbPath.c_str())) return;
@@ -179,22 +183,29 @@ bool HomeActivity::loadRecentCovers(int coverHeight) {
         // If epub/txt/md, try to load the metadata for title/author and cover
         if (FsHelpers::hasReflowableBookExtension(book.path)) {
           Epub epub(book.path, "/.crosspoint");
-          // Skip loading css since we only need metadata here
-          const bool cacheLoaded = epub.load(false, true);
-
-          // Try to generate thumbnail image for Continue Reading card
-          if (!showingLoading) {
-            showingLoading = true;
-            popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+          // Fork: an entry from before the cache key change names the old folder; keep the current one.
+          if (epub.getThumbBmpPath() != book.coverBmpPath) {
+            book.coverBmpPath = epub.getThumbBmpPath();
+            RECENT_BOOKS.updateBook(book.path, book.title, book.author, book.coverBmpPath);
           }
-          GUI.fillPopupProgress(renderer, popupRect, 10 + progress * (90 / recentBooks.size()));
-          // Without a book cache (e.g. after "Delete Book Cache") there is no cached metadata,
-          // so read the cover location straight from the EPUB.
-          bool success =
-              cacheLoaded ? epub.generateThumbBmp(thumbHeight) : epub.generateThumbBmpFromSource(thumbHeight);
-          if (!success) {
-            RECENT_BOOKS.updateBook(book.path, book.title, book.author, "");
-            book.coverBmpPath = "";
+          if (!Storage.exists(epub.getThumbBmpPath(thumbHeight).c_str())) {
+            // Skip loading css since we only need metadata here
+            const bool cacheLoaded = epub.load(false, true);
+
+            // Try to generate thumbnail image for Continue Reading card
+            if (!showingLoading) {
+              showingLoading = true;
+              popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+            }
+            GUI.fillPopupProgress(renderer, popupRect, 10 + progress * (90 / recentBooks.size()));
+            // Without a book cache (e.g. after "Delete Book Cache") there is no cached metadata,
+            // so read the cover location straight from the EPUB.
+            bool success =
+                cacheLoaded ? epub.generateThumbBmp(thumbHeight) : epub.generateThumbBmpFromSource(thumbHeight);
+            if (!success) {
+              RECENT_BOOKS.updateBook(book.path, book.title, book.author, "");
+              book.coverBmpPath = "";
+            }
           }
           coverRendered = false;
           requestUpdate();
@@ -262,10 +273,9 @@ void HomeActivity::reloadBookList() {
                        : slot == HomeMenuItem::OPDS_BROWSER ? CoverGridHomeUi::SlotTab::OPDS
                                                             : CoverGridHomeUi::SlotTab::NONE,
                        hasContinueReading);
-  } else if (hasContinueReading &&
-             (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
-    continueReadingProgress = loadBookProgress(recentBooks.front().path);
   }
+  // Fork: the Lyra Continue Reading card keeps its pre-merge layout, without
+  // upstream's progress line, so continueReadingProgress stays -1.
 }
 
 void HomeActivity::onExit() {

@@ -491,21 +491,22 @@ static std::vector<WifiCredential> pickSleepNetworks() {
 
 // Joins a saved network for work done on the way into sleep.
 // Bounded by a 10-second deadline per network, two networks at most, and
-// skipped below 20% battery; every reason
+// skipped below 20% battery (fork: unless `charging`); every reason
 // for not connecting is logged, because sleep itself never reports a failure.
-static bool joinWifiForSleep(const bool showPopup) {
+static bool joinWifiForSleep(const bool showPopup, const bool charging = false) {
   if (WiFi.status() == WL_CONNECTED) return true;
   // Plugin delivery and book sync both call this; a failed join is not repeated in the same sleep.
   if (sleepJoinFailed) return false;
-  sleepJoinFailed = true;
   // A failed reading is not a low battery: only a known low level skips the join.
   uint16_t battery = 0;
   if (!powerManager.readBatteryPercentage(battery)) {
     LOG_INF("SLP", "Battery level unreadable; joining WiFi anyway");
-  } else if (battery < 20) {
+  } else if (battery < 20 && !charging) {
     LOG_INF("SLP", "Sleep WiFi join skipped: battery %u%% is below 20%%", battery);
     return false;
   }
+  // Set after the battery gate, so a charging backup can still join (fork).
+  sleepJoinFailed = true;
   // Sleep can be the first WiFi use since boot or deep-sleep wake.
   WIFI_STORE.loadFromFile();
   if (showPopup) GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
@@ -643,8 +644,8 @@ static void runSleepBackup(const bool allowNetwork) {
   if (age >= 0 && age < BackupConfig::AUTO_INTERVAL_SECONDS) return;
   const bool charging = gpio.isUsbConnected();
   if (!charging && powerManager.getBatteryPercentage() < 30) return;
-  if (!joinWifiForSleep(false)) return;
   GUI.drawPopup(renderer, tr(STR_BACKING_UP));
+  if (!joinWifiForSleep(false, charging)) return;
   const auto result = backup::runAndRecord(config, charging ? CHARGING_BUDGET_MS : BATTERY_BUDGET_MS, nullptr);
   LOG_INF("MAIN", "Sleep backup: %s", backup::resultLabel(result));
 }
@@ -683,13 +684,27 @@ static void drawSleepBatteryStrip() { drawSleepStrip(tr(STR_BATTERY_AT_SLEEP), p
 // Shows the charge strip while the power HAL holds sleep on USB power, and
 // removes it again if USB goes away. Returns true when the power button ended
 // the hold.
-static bool holdSleepWhileUsbPowered() {
-  if (!gpio.isUsbConnected()) return false;
-  // Keep the sleep frame so unplugging can remove the strip. 48 KB of PSRAM,
-  // freed when the hold ends.
+// Copy of the sleep frame in PSRAM (48 KB), or null.
+static uint8_t* copySleepFrame() {
+  auto* const frame = static_cast<uint8_t*>(heap_caps_malloc(renderer.getBufferSize(), MALLOC_CAP_SPIRAM));
+  if (frame) memcpy(frame, renderer.getFrameBuffer(), renderer.getBufferSize());
+  return frame;
+}
+
+// `sleepFrame`: a copy taken before Sync On Sleep borrowed the framebuffer, or null. Takes it over.
+static bool holdSleepWhileUsbPowered(uint8_t* sleepFrame) {
+  if (!gpio.isUsbConnected()) {
+    heap_caps_free(sleepFrame);
+    return false;
+  }
+  // Keep the sleep frame so unplugging can remove the strip, freed when the hold ends.
   const size_t frameSize = renderer.getBufferSize();
-  auto* const sleepFrame = static_cast<uint8_t*>(heap_caps_malloc(frameSize, MALLOC_CAP_SPIRAM));
-  if (sleepFrame) memcpy(sleepFrame, renderer.getFrameBuffer(), frameSize);
+  if (sleepFrame) {
+    RenderLock lock;
+    memcpy(renderer.getFrameBuffer(), sleepFrame, frameSize);  // the sync may have used it
+  } else {
+    sleepFrame = copySleepFrame();
+  }
   const bool buttonPressed = powerManager.holdWhileUsbPowered(gpio, drawSleepChargeStrip);
   if (!buttonPressed) {
     if (sleepFrame) {
@@ -770,8 +785,11 @@ void enterDeepSleep(bool fromTimeout = false) {
 #if FREEINK_DEVICE_PICCO
   // Before Sync On Sleep, which borrows the framebuffer the strip draws into.
   if (!gpio.isUsbConnected()) drawSleepBatteryStrip();
+  // Kept for a USB hold that starts during the sync.
+  uint8_t* const sleepFrame = syncEngine::sleepSyncPending() ? copySleepFrame() : nullptr;
 #endif
   syncBookOnSleep(bluetoothStopped);
+  copySyncedTimeToRtc();  // an SNTP answer during Sync On Sleep
 
   // Tear down WiFi so the modem power domain isn't held alive across deep sleep.
   // Wake from deep sleep is effectively a chip reset, so no state needs to survive.
@@ -781,7 +799,7 @@ void enterDeepSleep(bool fromTimeout = false) {
   }
 
 #if FREEINK_DEVICE_PICCO
-  const bool wakeOnHeldButton = holdSleepWhileUsbPowered();
+  const bool wakeOnHeldButton = holdSleepWhileUsbPowered(sleepFrame);
 #else
   const bool wakeOnHeldButton = false;
 #endif
@@ -1585,10 +1603,12 @@ void loop() {
       // or the touch controller reports a contact.
       // InputManager commits a press only when two consecutive polls agree, so a
       // press shorter than one 50 ms sleep could land in a single sample and be lost.
+      // Locked touch does not wake the poll; its edge is still consumed.
+      const bool touchLocked = slideSwitchLocksTouch();
       const unsigned long idleStart = millis();
       while (millis() - idleStart < 50) {
         delay(10);
-        if (gpio.rawInputActive() || gpio.consumeTouchEdge()) break;
+        if (gpio.rawInputActive(!touchLocked) || (gpio.consumeTouchEdge() && !touchLocked)) break;
       }
     } else {
       // Short delay to prevent tight loop while still being responsive

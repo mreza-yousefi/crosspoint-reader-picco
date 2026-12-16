@@ -114,7 +114,8 @@ class EpubReaderActivity final : public ReaderActivity {
   bool overlayPageStored = false;
   // Counts the overlay paints renderBook() makes after rendering a page. It
   // tells openOverlay() that the render task painted the overlay it was
-  // opening while it waited for the RenderLock.
+  // opening while it waited for the RenderLock. Fork: unread, since openOverlay() takes the
+  // lock before it opens the overlay; kept to keep the diff with upstream small.
   std::atomic<uint32_t> overlayPaintsAfterRender{0};
   // A background build step lent the framebuffer: it came back white while the panel still shows the
   // page. Until renderBook() redraws, nothing may be painted straight onto it. Set by the loop task,

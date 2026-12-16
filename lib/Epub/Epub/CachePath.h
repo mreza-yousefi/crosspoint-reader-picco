@@ -19,12 +19,43 @@ inline std::string legacyPath(const std::string& filepath, const std::string& ca
   return cacheDir + "/epub_" + std::to_string(std::hash<std::string>{}(filepath));
 }
 
-// Fork: renames a legacy cache folder to `current` when only the legacy one exists, so
-// progress, jump history and paper page counts survive the key change. True if moved.
+enum class Adopt : uint8_t { None, Moved, Dropped, Kept, Failed };
+
+// Fork, one-time upgrade from the path-only key; drop after about 2.2. Moves the reading state
+// (progress, jump history, paper page count) from a legacy folder into `current` and deletes
+// the legacy folder; layout, TOC and thumbnails rebuild for the file now at the path. A legacy
+// folder is dropped once `current` holds progress, and kept when a move fails, so the next
+// open retries. progress.bin moves last: its presence marks the adoption done. A state file
+// in both folders keeps the legacy folder (Kept): a rename cut by power loss can leave two
+// entries sharing clusters, and deleting one would free the other's data.
 template <typename Fs>
-bool adoptLegacy(Fs& fs, const std::string& legacy, const std::string& current) {
-  if (legacy == current || fs.exists(current.c_str()) || !fs.exists(legacy.c_str())) return false;
-  return fs.rename(legacy.c_str(), current.c_str());
+Adopt adoptLegacy(Fs& fs, const std::string& legacy, const std::string& current) {
+  static constexpr const char* STATE_FILES[] = {"/history.bin", "/paper_pages.bin", "/progress.bin"};
+  if (legacy == current || !fs.exists(legacy.c_str())) return Adopt::None;
+  const auto inBoth = [&](const char* name) {
+    return fs.exists((legacy + name).c_str()) && fs.exists((current + name).c_str());
+  };
+  if (fs.exists((current + "/progress.bin").c_str())) {
+    for (const char* name : STATE_FILES) {
+      if (inBoth(name)) return Adopt::Kept;
+    }
+    fs.removeDir(legacy.c_str());
+    return Adopt::Dropped;
+  }
+  if (!fs.exists(current.c_str()) && !fs.mkdir(current.c_str())) return Adopt::Failed;
+  bool duplicate = false;
+  for (const char* name : STATE_FILES) {
+    const std::string from = legacy + name;
+    if (!fs.exists(from.c_str())) continue;
+    const std::string to = current + name;
+    if (fs.exists(to.c_str())) {
+      duplicate = true;
+      continue;
+    }
+    if (!fs.rename(from.c_str(), to.c_str())) return Adopt::Failed;
+  }
+  if (!duplicate) fs.removeDir(legacy.c_str());
+  return Adopt::Moved;
 }
 
 }  // namespace epub_cache

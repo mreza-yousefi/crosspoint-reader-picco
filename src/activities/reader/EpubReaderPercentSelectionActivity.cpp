@@ -11,6 +11,7 @@
 #include "components/UITheme.h"
 #include "components/UiSliderDialog.h"
 #include "fontIds.h"
+#include "util/SlideSwitch.h"
 
 namespace fui = freeink::ui;
 
@@ -39,7 +40,8 @@ EpubReaderPercentSelectionActivity::EpubReaderPercentSelectionActivity(GfxRender
 void EpubReaderPercentSelectionActivity::onEnter() {
   Activity::onEnter();
   resetUi();
-  keypadActive = mappedInput.hasTouch();
+  // Under the touch lock the side buttons step the percent (fork).
+  keypadActive = mappedInput.hasTouch() && !slideSwitchLocksTouch();
   keypadFocus = keypadActive ? kNoFocus : 0;
   app.on(ACTION_KEYPAD, &EpubReaderPercentSelectionActivity::onKeypadEvent, this);
   app.setScreen(&EpubReaderPercentSelectionActivity::percentScreen, this);
